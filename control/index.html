@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arrow</title>
+
+    <script src="webcc.min.js"></script>
+    <script defer src="unified.interface.js"></script>
+
+    <style>
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            font-family: "Segoe UI", Arial, sans-serif;
+        }
+
+        #cwc-arrow-host {
+            width: 100%;
+            height: 100%;
+        }
+
+        .arrow-control {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            overflow: hidden;
+        }
+
+        .arrow-graphic {
+            position: relative;
+            
+        }
+
+        .arrow-control[data-direction="up"] .arrow-graphic {
+            transform: rotate(180deg);
+        }
+
+        .arrow-image {
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+        }
+
+        .arrow-dot {
+            width: 8px;
+            height: 8px;
+            position: absolute;
+            background-color: #b4fff7;
+            box-shadow: 0 0 10px #b4fff7, 0 0 20px #b4fff7, 0 0 30px #b4fff7;
+            border-radius: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            animation: moveDotUp 3s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        .arrow-control[data-direction="up"] .arrow-dot {
+            animation: moveDotDown 3s ease-in-out infinite;
+        }
+
+        #cwc-arrow-host:focus-visible .arrow-graphic {
+            outline: 2px solid rgba(103, 232, 249, 0.8);
+            outline-offset: 6px;
+        }
+
+        @keyframes moveDotUp {
+            0% {
+                top: 248px;
+                opacity: 0;
+                transform: translateX(-50%) scale(0.2);
+            }
+            10% {
+                opacity: 1;
+                transform: translateX(-50%) scale(0.3);
+            }
+            50% {
+                transform: translateX(-50%) scale(1);
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+                transform: translateX(-50%) scale(0.3);
+            }
+            100% {
+                top: 345px;
+                opacity: 0;
+                transform: translateX(-50%) scale(0.2);
+            }
+        }
+
+        @keyframes moveDotDown {
+            0% {
+                top: 248px;
+                opacity: 0;
+                transform: translateX(-50%) scale(0.2);
+            }
+            10% {
+                opacity: 1;
+                transform: translateX(-50%) scale(0.3);
+            }
+            50% {
+                transform: translateX(-50%) scale(1);
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+                transform: translateX(-50%) scale(0.3);
+            }
+            100% {
+                top: 345px;
+                opacity: 0;
+                transform: translateX(-50%) scale(0.2);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .arrow-dot {
+                animation-duration: 8s;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="cwc-arrow-host">
+        <div id="arrow-control" class="arrow-control" role="img" aria-live="polite" aria-label="Arrow direction: down" data-direction="down">
+            <div class="arrow-graphic">
+                <img src="arrow.png" alt="Arrow" class="arrow-image" />
+                <div class="arrow-dot"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function (window, document) {
+            'use strict';
+
+            var DEFAULT_DIRECTION = 'down';
+            var VALID_DIRECTIONS = { up: 'up', down: 'down' };
+
+            var arrowRoot = null;
+            var currentDirection = DEFAULT_DIRECTION;
+            var initialized = false;
+            var readyAnnounced = false;
+
+            function ensureArrowRoot() {
+                if (!arrowRoot) {
+                    arrowRoot = document.getElementById('arrow-control');
+                }
+                if (!arrowRoot) {
+                    console.warn('ArrowControl: root element missing.');
+                }
+                return arrowRoot;
+            }
+
+            function normalizeDirection(value) {
+                if (value === undefined || value === null) {
+                    return null;
+                }
+                var key = String(value).trim().toLowerCase();
+                return VALID_DIRECTIONS[key] || null;
+            }
+
+            function syncHostProperty(direction) {
+                if (!window.WebCC) {
+                    return;
+                }
+                try {
+                    if (typeof window.WebCC.setProperty === 'function') {
+                        window.WebCC.setProperty('direction', direction);
+                        return;
+                    }
+                } catch (error) {
+                    console.debug('ArrowControl: WebCC.setProperty failed', error);
+                }
+                if (window.WebCC.Properties) {
+                    window.WebCC.Properties.direction = direction;
+                }
+            }
+
+            function applyDirection(direction) {
+                var root = ensureArrowRoot();
+                if (!root) {
+                    return;
+                }
+
+                currentDirection = direction;
+                root.dataset.direction = direction;
+                root.setAttribute('aria-label', 'Arrow direction: ' + direction);
+            }
+
+            function getInitialDirection() {
+                var root = ensureArrowRoot();
+                if (root) {
+                    var dataDirection = normalizeDirection(root.dataset.direction);
+                    if (dataDirection) {
+                        return dataDirection;
+                    }
+                }
+
+                if (window.WebCC && window.WebCC.Properties) {
+                    var propertyDirection = normalizeDirection(window.WebCC.Properties.direction);
+                    if (propertyDirection) {
+                        return propertyDirection;
+                    }
+                }
+
+                return DEFAULT_DIRECTION;
+            }
+
+            var ArrowControl = {
+                initialize: function () {
+                    if (initialized) {
+                        return currentDirection;
+                    }
+
+                    var root = ensureArrowRoot();
+                    if (!root) {
+                        return currentDirection;
+                    }
+
+                    currentDirection = getInitialDirection();
+                    applyDirection(currentDirection);
+                    initialized = true;
+                    return currentDirection;
+                },
+
+                bootstrapFromProperties: function (properties) {
+                    if (properties && properties.hasOwnProperty('direction')) {
+                        this.setDirection(properties.direction, { propagate: false, reason: 'bootstrap' });
+                    } else {
+                        applyDirection(currentDirection);
+                    }
+                    return currentDirection;
+                },
+
+                setDirection: function (value, options) {
+                    var direction = normalizeDirection(value) || DEFAULT_DIRECTION;
+                    var force = options && options.force === true;
+                    var shouldPropagate = !(options && options.propagate === false);
+
+                    if (!force && direction === currentDirection) {
+                        return currentDirection;
+                    }
+
+                    applyDirection(direction);
+
+                    if (shouldPropagate) {
+                        syncHostProperty(direction);
+                    }
+
+                    return currentDirection;
+                },
+
+                getDirection: function () {
+                    return currentDirection;
+                },
+
+                handlePropertyChange: function (change) {
+                    if (!change || typeof change.key !== 'string') {
+                        return currentDirection;
+                    }
+
+                    if (change.key.toLowerCase() === 'direction') {
+                        this.setDirection(change.value, { propagate: false, reason: 'property-change' });
+                    }
+
+                    return currentDirection;
+                }
+            };
+
+            window.ArrowControl = ArrowControl;
+
+            try {
+                Object.defineProperty(window.ArrowControl, 'direction', {
+                    get: function () {
+                        return currentDirection;
+                    },
+                    set: function (value) {
+                        this.setDirection(value);
+                    },
+                    enumerable: true
+                });
+            } catch (error) {
+                console.debug('ArrowControl: unable to define direction accessor', error);
+            }
+
+            function announceReady() {
+                if (readyAnnounced) {
+                    return;
+                }
+                readyAnnounced = true;
+                var detail = { controller: window.ArrowControl };
+                try {
+                    window.dispatchEvent(new CustomEvent('ArrowControlReady', { detail: detail }));
+                } catch (error) {
+                    window.dispatchEvent(new Event('ArrowControlReady'));
+                }
+            }
+
+            function onReady() {
+                ArrowControl.initialize();
+                announceReady();
+            }
+
+            if (document.readyState === 'complete' || document.readyState === 'interactive') {
+                onReady();
+            } else {
+                document.addEventListener('DOMContentLoaded', onReady);
+            }
+        })(window, document);
+
+        var production = true;
+
+        function init(result) {
+            if (!result) {
+                console.error('ArrowControl: WebCC initialization failed');
+                return;
+            }
+
+            unifiedInterfaceInit();
+
+            if (window.ArrowControl && typeof window.ArrowControl.bootstrapFromProperties === 'function') {
+                window.ArrowControl.bootstrapFromProperties(WebCC.Properties);
+            }
+        }
+
+        window.addEventListener('load', function () {
+            if (production && window.WebCC && typeof window.WebCC.start === 'function') {
+                window.WebCC.start(init, UnifiedInterface.HostListener, _extensions, _timeout);
+            } else if (window.ArrowControl && typeof window.ArrowControl.bootstrapFromProperties === 'function') {
+                window.ArrowControl.bootstrapFromProperties({ direction: 'down' });
+            }
+        });
+    </script>
+</body>
+</html>

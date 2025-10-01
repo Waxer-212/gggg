@@ -1,0 +1,39 @@
+{
+    "mver": "1.2.0",
+    "control": {
+        "identity": {
+            "name": "arrowIndicator",
+            "version": "4",
+            "displayname": "ArrowIndicator",
+            "icon": "./control/arrow.png",
+            "type": "guid://3c723128-39e4-463c-8c9e-016c6d9a322a",
+            "start": "./control/index.html"
+        },
+        "enviroment": {
+            "extensions": {
+                "HMI": {
+                    "mandatory": true,
+                    "version": "2.0"
+                }
+            }
+        },
+        "contracts": {
+            "api": {
+                "methods": {
+                    "setDirection": {
+                        "parameters": {
+                            "direction": { "type": "string" }
+                        }
+                    }
+                },
+                "events": {},
+                "properties": {
+                    "direction": {
+                        "type": "string",
+                        "default": "down"
+                    }
+                }
+            }
+        }
+    }
+}
