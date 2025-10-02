@@ -29,10 +29,31 @@
                 "events": {},
                 "properties": {
                     "direction": {
-                        "type": "string",
-                        "default": "down"
+                        "$ref": "#/control/types/directionKey"
+                    },
+                    "type": {
+                        "$ref": "#/control/types/typeKey"
                     }
                 }
+            }
+        },
+        "types": {
+            "directionKey": {
+                "type": "string",
+                "enum": [
+                    "up",
+                    "down",
+                    "zero"
+                ],
+                "default": "down"
+            },
+            "typeKey": {
+                "type": "string",
+                "enum": [
+                    "blue",
+                    "yellow"
+                ],
+                "default": "blue"
             }
         }
     }

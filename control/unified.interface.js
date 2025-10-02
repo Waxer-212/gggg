@@ -33,16 +33,27 @@ function normalizeDirection(value) {
     }
 
     const key = String(value).trim().toLowerCase();
-    return key === 'up' || key === 'down' ? key : null;
+    return key === 'up' || key === 'down' || key === 'zero' ? key : null;
+}
+
+function normalizeType(value) {
+    if (value === undefined || value === null) {
+        return null;
+    }
+
+    const key = String(value).trim().toLowerCase();
+    return key === 'blue' || key === 'yellow' ? key : null;
 }
 
 const UnifiedInterface = (function () {
     const DEFAULTS = {
-        direction: 'down'
+        direction: 'down',
+        type: 'blue'
     };
 
     const latest = {
-        direction: DEFAULTS.direction
+        direction: DEFAULTS.direction,
+        type: DEFAULTS.type
     };
 
     function setLocalDirection(rawValue, options) {
@@ -83,14 +94,59 @@ const UnifiedInterface = (function () {
         return latest.direction;
     }
 
-    function initialize() {
-        let initial = latest.direction;
+    function setLocalType(rawValue, options) {
+        const normalized = normalizeType(rawValue) || DEFAULTS.type;
+        const force = options && options.force === true;
 
-        if (window.WebCC && WebCC.Properties && WebCC.Properties.direction !== undefined) {
-            initial = WebCC.Properties.direction;
+        if (!force && normalized === latest.type) {
+            return latest.type;
         }
 
-        setLocalDirection(initial, { propagate: false, reason: 'initialize', force: true });
+        latest.type = normalized;
+
+        applyToControl(function (control) {
+            if (!control || typeof control.setType !== 'function') {
+                return;
+            }
+
+            const controlOptions = {};
+            if (options) {
+                if (Object.prototype.hasOwnProperty.call(options, 'propagate')) {
+                    controlOptions.propagate = options.propagate;
+                }
+                if (Object.prototype.hasOwnProperty.call(options, 'force')) {
+                    controlOptions.force = options.force;
+                }
+                if (options.reason) {
+                    controlOptions.reason = options.reason;
+                }
+            }
+
+            if (!controlOptions.reason) {
+                controlOptions.reason = 'unified-interface';
+            }
+
+            control.setType(normalized, controlOptions);
+        });
+
+        return latest.type;
+    }
+
+    function initialize() {
+        let initialDirection = latest.direction;
+        let initialType = latest.type;
+
+        if (window.WebCC && WebCC.Properties) {
+            if (WebCC.Properties.direction !== undefined) {
+                initialDirection = WebCC.Properties.direction;
+            }
+            if (WebCC.Properties.type !== undefined) {
+                initialType = WebCC.Properties.type;
+            }
+        }
+
+        setLocalDirection(initialDirection, { propagate: false, reason: 'initialize', force: true });
+        setLocalType(initialType, { propagate: false, reason: 'initialize', force: true });
     }
 
     function setProps(data) {
@@ -99,17 +155,24 @@ const UnifiedInterface = (function () {
         }
 
         const key = String(data.key).toLowerCase();
-        if (key !== 'direction') {
-            return;
+        
+        if (key === 'direction') {
+            let value = data.value;
+
+            if ((value === undefined || value === null) && window.WebCC && WebCC.Properties) {
+                value = WebCC.Properties.direction;
+            }
+
+            setLocalDirection(value, { propagate: false, reason: 'property-change' });
+        } else if (key === 'type') {
+            let value = data.value;
+
+            if ((value === undefined || value === null) && window.WebCC && WebCC.Properties) {
+                value = WebCC.Properties.type;
+            }
+
+            setLocalType(value, { propagate: false, reason: 'property-change' });
         }
-
-        let value = data.value;
-
-        if ((value === undefined || value === null) && window.WebCC && WebCC.Properties) {
-            value = WebCC.Properties.direction;
-        }
-
-        setLocalDirection(value, { propagate: false, reason: 'property-change' });
     }
 
     const contract = {
@@ -139,11 +202,38 @@ const UnifiedInterface = (function () {
                 }
 
                 setLocalDirection(direction, options);
+            },
+            setType: function (payload) {
+                let type = payload;
+                const options = { reason: 'host-method' };
+
+                if (payload && typeof payload === 'object') {
+                    if (payload.type !== undefined) {
+                        type = payload.type;
+                    } else if (payload.value !== undefined) {
+                        type = payload.value;
+                    }
+
+                    if (payload.hasOwnProperty('propagate')) {
+                        options.propagate = payload.propagate;
+                    }
+
+                    if (payload.hasOwnProperty('force')) {
+                        options.force = payload.force;
+                    }
+
+                    if (payload.reason) {
+                        options.reason = payload.reason;
+                    }
+                }
+
+                setLocalType(type, options);
             }
         },
         events: {},
         properties: {
-            direction: DEFAULTS.direction
+            direction: DEFAULTS.direction,
+            type: DEFAULTS.type
         }
     };
 
